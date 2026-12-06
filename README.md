@@ -139,6 +139,15 @@ Open **http://localhost:5000** in your browser.
 
 *(On Windows PowerShell, activate the venv with `.\venv\Scripts\Activate.ps1` and run `python app.py`.)*
 
+### Linux File Management & Verification Commands
+
+```bash
+ls -la
+mkdir -p data
+chmod 755 app.py
+curl -f http://localhost:5000/health
+```
+
 ---
 
 ## Automated Testing (Pytest)
