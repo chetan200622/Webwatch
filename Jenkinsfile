@@ -60,7 +60,7 @@ pipeline {
             steps {
                 sh """
                     sleep 5
-                    curl -f http://localhost:${APP_PORT}/health
+                    curl -sf http://localhost:${APP_PORT}/health || curl -sf http://host.docker.internal:${APP_PORT}/health
                 """
             }
         }
