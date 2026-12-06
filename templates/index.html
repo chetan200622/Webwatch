@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebWatch – Website Uptime Monitoring</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <script src="{{ url_for('static', filename='js/script.js') }}" defer></script>
+</head>
+<body>
+    <div class="app-layout">
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+        <!-- Dark Navy Sidebar -->
+        <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
+            <div class="sidebar-brand">
+                <div class="brand-mark">
+                    <i data-lucide="activity"></i>
+                </div>
+                <div class="brand-text">
+                    <span class="brand-name">WebWatch</span>
+                    <span class="brand-tag">Uptime Monitor</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <button class="nav-item active" data-view="overview">
+                    <i data-lucide="layout-dashboard"></i>
+                    <span>Overview</span>
+                </button>
+                <button class="nav-item" data-view="monitors">
+                    <i data-lucide="globe"></i>
+                    <span>Website Monitors</span>
+                </button>
+                <button class="nav-item" data-view="analytics">
+                    <i data-lucide="bar-chart-3"></i>
+                    <span>Analytics</span>
+                </button>
+                <button class="nav-item" data-view="incidents">
+                    <i data-lucide="alert-triangle"></i>
+                    <span>Incident Logs</span>
+                    <span id="sidebar-incident-count" class="nav-badge hidden">0</span>
+                </button>
+                <button class="nav-item" data-view="notifications">
+                    <i data-lucide="bell"></i>
+                    <span>Notifications</span>
+                    <span id="sidebar-notification-count" class="nav-badge hidden">0</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-meta">
+                    <span class="meta-label">Check Interval</span>
+                    <span class="meta-value">Every 60s</span>
+                </div>
+                <div class="sidebar-meta">
+                    <span class="meta-label">Dashboard Sync</span>
+                    <span class="meta-value">Every 10s</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <div class="main-wrapper">
+            <!-- Top Header -->
+            <header class="top-header">
+                <div class="header-left">
+                    <button id="mobile-menu-btn" class="icon-btn mobile-only" aria-label="Open menu">
+                        <i data-lucide="menu"></i>
+                    </button>
+                    <div class="header-brand">
+                        <span class="header-logo-pill">
+                            <i data-lucide="shield-check"></i>
+                            <span>WebWatch</span>
+                        </span>
+                        <h1 id="page-title" class="page-title">Overview</h1>
+                    </div>
+                </div>
+
+                <div class="header-right">
+                    <div id="system-status-pill" class="status-pill status-pill-neutral">
+                        <span class="pulse-dot"></span>
+                        <span id="system-status-text">Checking status...</span>
+                    </div>
+
+                    <button id="header-notifications-btn" class="icon-btn notification-btn" title="View Notifications" aria-label="View Notifications">
+                        <i data-lucide="bell"></i>
+                        <span id="header-notification-badge" class="notification-dot hidden">0</span>
+                    </button>
+
+                    <button id="open-add-modal-btn" class="btn btn-primary">
+                        <i data-lucide="plus"></i>
+                        <span>Add Website</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Main View Container -->
+            <main class="main-content">
+                <!-- Toast Feedback -->
+                <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+                <!-- Summary Cards (shown in Overview & Analytics) -->
+                <section id="summary-section" class="summary-grid">
+                    <div class="summary-card">
+                        <div class="summary-header">
+                            <span class="summary-label">Total Websites</span>
+                            <span class="summary-icon icon-indigo"><i data-lucide="layers"></i></span>
+                        </div>
+                        <div id="card-total-websites" class="summary-value">0</div>
+                        <div class="summary-sub">Registered monitors</div>
+                    </div>
+
+                    <div class="summary-card">
+                        <div class="summary-header">
+                            <span class="summary-label">Online Websites</span>
+                            <span class="summary-icon icon-green"><i data-lucide="check-circle-2"></i></span>
+                        </div>
+                        <div id="card-online-websites" class="summary-value text-green">0</div>
+                        <div class="summary-sub">Healthy 2xx responses</div>
+                    </div>
+
+                    <div class="summary-card">
+                        <div class="summary-header">
+                            <span class="summary-label">Offline Websites</span>
+                            <span class="summary-icon icon-red"><i data-lucide="x-circle"></i></span>
+                        </div>
+                        <div id="card-offline-websites" class="summary-value text-red">0</div>
+                        <div class="summary-sub">Down or unreachable</div>
+                    </div>
+
+                    <div class="summary-card">
+                        <div class="summary-header">
+                            <span class="summary-label">Average Uptime</span>
+                            <span class="summary-icon icon-blue"><i data-lucide="trending-up"></i></span>
+                        </div>
+                        <div id="card-average-uptime" class="summary-value">Not Checked</div>
+                        <div class="summary-sub">Observed availability</div>
+                    </div>
+
+                    <div class="summary-card">
+                        <div class="summary-header">
+                            <span class="summary-label">Average Response Time</span>
+                            <span class="summary-icon icon-amber"><i data-lucide="gauge"></i></span>
+                        </div>
+                        <div id="card-average-response" class="summary-value">Not Checked</div>
+                        <div class="summary-sub">Across checked monitors</div>
+                    </div>
+                </section>
+
+                <!-- VIEW: Overview -->
+                <section id="view-overview" class="view-section active">
+                    <div class="charts-grid">
+                        <div class="card chart-card">
+                            <div class="card-header">
+                                <div>
+                                    <h2 class="card-title">Response Time History</h2>
+                                    <p class="card-subtitle">Recent latency measurements in milliseconds</p>
+                                </div>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="overview-response-chart"></canvas>
+                                <div id="overview-response-empty" class="empty-chart hidden">
+                                    No monitoring checks recorded yet. Add a website to view latency trends.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card chart-card">
+                            <div class="card-header">
+                                <div>
+                                    <h2 class="card-title">Website Availability</h2>
+                                    <p class="card-subtitle">Current status distribution</p>
+                                </div>
+                            </div>
+                            <div class="chart-container doughnut-container">
+                                <canvas id="overview-availability-chart"></canvas>
+                                <div id="overview-availability-empty" class="empty-chart hidden">
+                                    No registered websites yet.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2 class="card-title">Monitored Websites</h2>
+                                <p class="card-subtitle">Live status, HTTP response code, latency, and uptime percentage</p>
+                            </div>
+                            <button id="check-all-btn" class="btn btn-secondary btn-sm">
+                                <i data-lucide="refresh-cw"></i>
+                                <span>Check All Now</span>
+                            </button>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Website Name</th>
+                                        <th>URL</th>
+                                        <th>Current Status</th>
+                                        <th>HTTP Status Code</th>
+                                        <th>Response Time</th>
+                                        <th>Uptime Percentage</th>
+                                        <th>Last Checked Time</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="overview-monitors-tbody">
+                                    <tr>
+                                        <td colspan="8" class="empty-state">Loading monitors...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW: Website Monitors -->
+                <section id="view-monitors" class="view-section">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2 class="card-title">Website Monitors</h2>
+                                <p class="card-subtitle">Manage registered websites and trigger manual checks</p>
+                            </div>
+                            <div class="header-actions">
+                                <input id="monitor-search-input" type="search" class="search-input" placeholder="Filter by name or URL...">
+                                <button id="monitors-check-all-btn" class="btn btn-secondary btn-sm">
+                                    <i data-lucide="refresh-cw"></i>
+                                    <span>Check All Now</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Website Name</th>
+                                        <th>URL</th>
+                                        <th>Current Status</th>
+                                        <th>HTTP Status Code</th>
+                                        <th>Response Time</th>
+                                        <th>Uptime Percentage</th>
+                                        <th>Last Checked Time</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="monitors-tbody">
+                                    <tr>
+                                        <td colspan="8" class="empty-state">Loading monitors...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW: Analytics -->
+                <section id="view-analytics" class="view-section">
+                    <div class="charts-grid">
+                        <div class="card chart-card">
+                            <div class="card-header">
+                                <div>
+                                    <h2 class="card-title">Response Time Trends</h2>
+                                    <p class="card-subtitle">Historical response time across monitors (ms)</p>
+                                </div>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="analytics-response-chart"></canvas>
+                                <div id="analytics-response-empty" class="empty-chart hidden">
+                                    No response time measurements available yet.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card chart-card">
+                            <div class="card-header">
+                                <div>
+                                    <h2 class="card-title">Availability Breakdown</h2>
+                                    <p class="card-subtitle">Online vs Warning vs Offline monitors</p>
+                                </div>
+                            </div>
+                            <div class="chart-container doughnut-container">
+                                <canvas id="analytics-availability-chart"></canvas>
+                                <div id="analytics-availability-empty" class="empty-chart hidden">
+                                    No availability data yet.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2 class="card-title">Per-Website Availability &amp; Performance</h2>
+                                <p class="card-subtitle">Individual uptime and response time statistics</p>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Website</th>
+                                        <th>Status</th>
+                                        <th>Successful / Total Checks</th>
+                                        <th>Observed Uptime</th>
+                                        <th>Latest Response Time</th>
+                                        <th>Average Response Time</th>
+                                        <th>History</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="analytics-tbody">
+                                    <tr>
+                                        <td colspan="7" class="empty-state">No analytics data available.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW: Incident Logs -->
+                <section id="view-incidents" class="view-section">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2 class="card-title">Incident Logs</h2>
+                                <p class="card-subtitle">Recorded downtime start, recovery time, and observed outage duration</p>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Website</th>
+                                        <th>Status</th>
+                                        <th>Downtime Start</th>
+                                        <th>Recovery Time</th>
+                                        <th>Observed Duration</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="incidents-tbody">
+                                    <tr>
+                                        <td colspan="5" class="empty-state">No incidents recorded.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW: Notifications -->
+                <section id="view-notifications" class="view-section">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2 class="card-title">Notifications</h2>
+                                <p class="card-subtitle">Downtime alerts and recovery events without duplicate status noise</p>
+                            </div>
+                        </div>
+                        <div id="notifications-list" class="notifications-list">
+                            <div class="empty-state">No notifications generated yet.</div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- Add Website Modal -->
+    <div id="add-website-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="add-modal-title">
+        <div class="modal-backdrop" data-close-modal="add-website-modal"></div>
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h2 id="add-modal-title">Add Website Monitor</h2>
+                <button class="icon-btn" data-close-modal="add-website-modal" aria-label="Close modal">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <form id="add-website-form" novalidate>
+                <div class="modal-body">
+                    <div id="add-form-error" class="form-error hidden"></div>
+
+                    <div class="form-group">
+                        <label for="website-name-input">Website Name</label>
+                        <input
+                            id="website-name-input"
+                            name="name"
+                            type="text"
+                            placeholder="e.g. Example Production"
+                            maxlength="100"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="website-url-input">Website URL</label>
+                        <input
+                            id="website-url-input"
+                            name="url"
+                            type="url"
+                            placeholder="https://example.com"
+                            required
+                        >
+                        <small class="form-hint">Only public HTTP and HTTPS websites are permitted.</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-close-modal="add-website-modal">Cancel</button>
+                    <button id="submit-add-website-btn" type="submit" class="btn btn-primary">
+                        <span>Add Website</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Individual Website History Modal -->
+    <div id="history-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="history-modal-title">
+        <div class="modal-backdrop" data-close-modal="history-modal"></div>
+        <div class="modal-dialog modal-lg">
+            <div class="modal-header">
+                <div>
+                    <h2 id="history-modal-title">Website History</h2>
+                    <p id="history-modal-url" class="modal-subtitle"></p>
+                </div>
+                <button class="icon-btn" data-close-modal="history-modal" aria-label="Close modal">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div id="history-stats-row" class="history-stats-row"></div>
+
+                <div class="history-chart-wrap">
+                    <canvas id="individual-history-chart"></canvas>
+                </div>
+
+                <h3 class="section-subheading">Recent Health Checks</h3>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Status</th>
+                                <th>HTTP Code</th>
+                                <th>Response Time</th>
+                                <th>Checked At</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-modal-tbody"></tbody>
+                    </table>
+                </div>
+
+                <h3 class="section-subheading">Website Incidents</h3>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Status</th>
+                                <th>Downtime Start</th>
+                                <th>Recovery Time</th>
+                                <th>Duration</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-incidents-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-close-modal="history-modal">Close</button>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
